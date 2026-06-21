@@ -1,0 +1,208 @@
+
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloodlines Infinite Roll</title>
+<style>
+body{
+  margin:0;
+  min-height:100vh;
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+
+  /* Mroczne tło inspirowane Jokerem */
+  background:
+    radial-gradient(circle at 20% 20%, rgba(130,0,160,.35), transparent 25%),
+    radial-gradient(circle at 80% 30%, rgba(0,180,0,.25), transparent 20%),
+    radial-gradient(circle at 50% 80%, rgba(255,0,80,.18), transparent 25%),
+    linear-gradient(180deg,#080808,#151515,#090909);
+}
+
+.container{
+  backdrop-filter: blur(6px);
+  background:rgba(0,0,0,.35);
+  display:inline-block;
+  margin-top:20px;
+  padding:20px;
+  border-radius:24px;
+}
+
+canvas{
+  background:#222;
+  border-radius:50%;
+}
+
+button{
+  font-size:24px;
+  padding:14px 28px;
+  border:none;
+  border-radius:16px;
+  cursor:pointer;
+}
+
+#result{
+  margin-top:18px;
+  font-size:32px;
+  min-height:45px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>🎡 Bloodlines Infinite Roll</h1>
+<p>Możesz rollować bez końca.</p>
+
+<canvas id="wheel" width="500" height="500"></canvas><br><br>
+
+<button id="btn">ROLL</button>
+
+<div id="result"></div>
+
+</div>
+
+<script>
+
+const clans=[
+["Otsutsuki",1],["Uchiha",1],["Hyuga",2],["Lee",3],["Senju",3],
+["Uzumaki",6],["Chinoike",6],["Zetsu",10],["Aburame",10],
+["Hoshigaki",10],["Ayrui",16],["Akimichi",16],["Haruno",16]
+];
+
+const c=document.getElementById("wheel");
+const ctx=c.getContext("2d");
+
+const cx=250,cy=250,r=220;
+
+let rotation=0;
+let spinning=false;
+
+function draw(rot){
+
+ctx.clearRect(0,0,500,500);
+
+let s=rot;
+
+for(const [n,p] of clans){
+
+const a=p/100*Math.PI*2;
+
+ctx.beginPath();
+ctx.moveTo(cx,cy);
+ctx.arc(cx,cy,r,s,s+a);
+ctx.closePath();
+
+ctx.fillStyle=`hsl(${(s*180/Math.PI)%360},70%,55%)`;
+ctx.fill();
+
+ctx.save();
+
+ctx.translate(cx,cy);
+ctx.rotate(s+a/2);
+
+ctx.fillStyle="white";
+ctx.font="14px Arial";
+ctx.fillText(n+" "+p+"%",110,0);
+
+ctx.restore();
+
+s+=a;
+
+}
+
+ctx.fillStyle="red";
+
+ctx.beginPath();
+ctx.moveTo(cx,10);
+ctx.lineTo(cx-16,40);
+ctx.lineTo(cx+16,40);
+ctx.fill();
+
+}
+
+draw(0);
+
+function pick(){
+
+let x=Math.random()*100;
+
+let a=0;
+
+for(const c of clans){
+
+a+=c[1];
+
+if(x<a) return c;
+
+}
+
+}
+
+document.getElementById("btn").onclick=()=>{
+
+if(spinning) return;
+
+spinning=true;
+
+document.getElementById("result").innerHTML="";
+
+const picked=pick();
+
+let idx=clans.findIndex(x=>x[0]==picked[0]);
+
+let acc=0;
+
+for(let i=0;i<idx;i++) acc+=clans[i][1];
+
+const center=(acc+picked[1]/2)/100*Math.PI*2;
+
+const start=rotation;
+
+const extra=Math.PI*2*(5+Math.random()*4);
+
+const target=start+extra-center-Math.PI/2;
+
+const t0=performance.now();
+
+function frame(t){
+
+const p=Math.min((t-t0)/3500,1);
+
+const ease=1-Math.pow(1-p,3);
+
+rotation=start+(target-start)*ease;
+
+draw(rotation);
+
+if(p<1){
+
+requestAnimationFrame(frame);
+
+}else{
+
+// reset aby można było kręcić nieskończenie
+rotation=rotation%(Math.PI*2);
+
+draw(rotation);
+
+document.getElementById("result").innerHTML=
+"✨ "+picked[0]+" ("+picked[1]+"%)";
+
+spinning=false;
+
+}
+
+}
+
+requestAnimationFrame(frame);
+
+};
+
+</script>
+
+</body>
+</html>
