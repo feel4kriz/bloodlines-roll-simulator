@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🎡 Bloodlines Infinite Roll</title>
+<style>
+  :root { --bg:#0a0a0f; --accent:#b8002e; --gold:#e8c46a; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 1.2rem;
+    font-family: "Trebuchet MS", system-ui, sans-serif;
+    color: #f2f2f5;
+    background: radial-gradient(circle at 50% 30%, #1a1020 0%, var(--bg) 70%);
+    text-align: center; padding: 1rem;
+  }
+  h1 { margin: 0; font-size: clamp(1.4rem, 5vw, 2.4rem); letter-spacing: 1px;
+       text-shadow: 0 0 12px var(--accent); }
+  .subtitle { margin: -0.4rem 0 0; opacity: .7; font-size: .95rem; }
+
+  .wheel-wrap { position: relative; width: min(86vw, 440px); aspect-ratio: 1; }
+
+  .pointer {
+    position: absolute; top: -34px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 56px; z-index: 5;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,.6));
+  }
+  .pointer.wiggle { animation: wiggle .4s ease; }
+  @keyframes wiggle {
+    0%,100%{ transform: translateX(-50%) rotate(0); }
+    25%{ transform: translateX(-50%) rotate(-12deg); }
+    75%{ transform: translateX(-50%) rotate(12deg); }
+  }
+
+  canvas {
+    width: 100%; height: 100%; border-radius: 50%;
+    box-shadow: 0 0 0 8px #1c1c24, 0 0 30px rgba(184,0,46,.5);
+    transition: transform 5s cubic-bezier(.17,.67,.18,1);
+  }
+
+  #rollBtn {
+    margin-top: .5rem; padding: .9rem 2.6rem;
+    font-size: 1.2rem; font-weight: bold; letter-spacing: 2px;
+    color: #fff; background: linear-gradient(180deg, var(--accent), #6e0019);
+    border: 2px solid var(--gold); border-radius: 40px; cursor: pointer;
+    text-transform: uppercase; box-shadow: 0 0 18px rgba(184,0,46,.6);
+    transition: transform .1s, box-shadow .2s;
+  }
+  #rollBtn:hover { transform: translateY(-2px); box-shadow: 0 0 28px rgba(184,0,46,.9); }
+  #rollBtn:active { transform: translateY(1px); }
+  #rollBtn:disabled { opacity: .5; cursor: not-allowed; }
+
+  #result {
+    min-height: 2rem; font-size: clamp(1.1rem, 4vw, 1.6rem);
+    font-weight: bold; color: var(--gold);
+    text-shadow: 0 0 10px rgba(232,196,106,.5);
+  }
+  #result span { color:#fff; }
+  #result small { display:block; opacity:.7; font-size:.8rem; color:#cfcfd6; font-weight:normal; }
+</style>
+</head>
+<body>
+  <h1>🎡 Bloodlines Infinite Roll</h1>
+  <p class="subtitle">Możesz rollować bez końca. ♾️</p>
+
+  <div class="wheel-wrap">
+    <div class="pointer" id="pointer">🐱</div>
+    <canvas id="wheel" width="500" height="500"></canvas>
+  </div>
+
+  <button id="rollBtn">ROLL</button>
+  <div id="result">Kliknij ROLL, by zakręcić…</div>
+
+<script>
+/* ====== KLANY: [nazwa, szansa%] (suma = 100) ====== */
+const clans = [
+  ["Otsutsuki",1],["Uchiha",1],["Hyuga",2],["Lee",3],["Senju",3],
+  ["Uzumaki",6],["Chinoike",6],["Zetsu",10],["Aburame",10],
+  ["Hoshigaki",10],["Ayrui",16],["Akimichi",16],["Haruno",16]
+];
+/* ================================================== */
+
+const COLORS = ["#b8002e","#1c1c24","#6e0019","#2a1430","#8a0023","#14141c",
+                "#7a0040","#202830","#a00028","#3a1020","#101820","#5a0030"];
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const rollBtn = document.getElementById("rollBtn");
+const resultEl = document.getElementById("result");
+const pointer = document.getElementById("pointer");
+
+const TOTAL = clans.reduce((s, c) => s + c[1], 0);
+
+// Wyliczamy granice segmentów w stopniach (start od góry, zgodnie z ruchem wskazówek)
+const segments = [];
+let acc = 0;
+for (let i = 0; i < clans.length; i++) {
+  const deg = clans[i][1] / TOTAL * 360;
+  segments.push({ name: clans[i][0], chance: clans[i][1], start: acc, end: acc + deg });
+  acc += deg;
+}
+
+function drawWheel() {
+  const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 6;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  segments.forEach((seg, i) => {
+    const start = -Math.PI / 2 + seg.start * Math.PI / 180;
+    const end   = -Math.PI / 2 + seg.end   * Math.PI / 180;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length];
+    ctx.fill();
+    ctx.strokeStyle = "rgba(232,196,106,.35)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // etykieta
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((start + end) / 2);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#fff";
+    const big = (seg.end - seg.start) > 8;
+    ctx.font = (big ? "bold 18px" : "bold 12px") + " 'Trebuchet MS', sans-serif";
+    ctx.fillText(seg.name, r - 14, 6);
+    ctx.restore();
+  });
+  // środek
+  ctx.beginPath();
+  ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+  ctx.fillStyle = "#0a0a0f";
+  ctx.fill();
+  ctx.strokeStyle = "var(--gold)";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#e8c46a";
+  ctx.stroke();
+}
+drawWheel();
+
+/* ====== DŹWIĘKI (Web Audio – bez plików) ====== */
+let actx;
+function audio() { return actx || (actx = new (window.AudioContext || window.webkitAudioContext)()); }
+
+function playMeow() {
+  const c = audio(), t = c.currentTime;
+  const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
+  o.type = "sawtooth";
+  o.frequency.setValueAtTime(620, t);
+  o.frequency.exponentialRampToValueAtTime(950, t + 0.12);
+  o.frequency.exponentialRampToValueAtTime(480, t + 0.42);
+  const lfo = c.createOscillator(), lfoG = c.createGain();
+  lfo.frequency.value = 14; lfoG.gain.value = 35;
+  lfo.connect(lfoG); lfoG.connect(o.frequency);
+  f.type = "bandpass"; f.frequency.value = 900; f.Q.value = 6;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.3, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+  o.connect(f); f.connect(g); g.connect(c.destination);
+  o.start(t); lfo.start(t); o.stop(t + 0.55); lfo.stop(t + 0.55);
+}
+
+function playDark() {
+  const c = audio(), t = c.currentTime;
+  [55, 65.41, 82.41].forEach(freq => {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + 1.9);
+  });
+  const buf = c.createBuffer(1, c.sampleRate * 0.6, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const src = c.createBufferSource(); src.buffer = buf;
+  const ng = c.createGain(); ng.gain.value = 0.12;
+  const nf = c.createBiquadFilter(); nf.type = "lowpass"; nf.frequency.value = 400;
+  src.connect(nf); nf.connect(ng); ng.connect(c.destination);
+  src.start(t);
+}
+
+/* ====== ROLLOWANIE (nieskończone) ====== */
+let rotation = 0;
+let spinning = false;
+
+rollBtn.addEventListener("click", () => {
+  if (spinning) return;
+  spinning = true;
+  rollBtn.disabled = true;
+  resultEl.textContent = "Rollowanie…";
+
+  audio().resume();
+  playMeow();                       // 🐱 miauk przy rollu
+  pointer.classList.add("wiggle");
+  setTimeout(() => pointer.classList.remove("wiggle"), 400);
+
+  const extra = 360 * (5 + Math.floor(Math.random() * 5)) + Math.random() * 360;
+  rotation += extra;
+  canvas.style.transform = `rotate(${rotation}deg)`;
+});
+
+canvas.addEventListener("transitionend", () => {
+  // wynik LICZONY z realnego kąta -> zawsze zgodny z kołem
+  const norm = ((rotation % 360) + 360) % 360;
+  const theta = (360 - norm) % 360;                 // kąt pod kotkiem (góra)
+  const seg = segments.find(s => theta >= s.start && theta < s.end) || segments[0];
+
+  resultEl.innerHTML =
+    `Wypadło: <span>${seg.name}</span> 🩸<small>szansa: ${seg.chance}%</small>`;
+  playDark();                        // 😈 mroczny efekt
+  spinning = false;
+  rollBtn.disabled = false;
+});
+</script>
+</body>
+</html>
